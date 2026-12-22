@@ -34,7 +34,7 @@ forge test
 
 ### What to know before building on it
 
-1. **No refund after the recipient has withdrawn.** Upstream lets the arbiter pay such a refund from its own balance and records a debt. The limit above rules that out, so new debts can no longer arise. Five upstream tests that relied on it were changed: one now expects a refusal, and four set the debt directly.
+1. **No refund after the recipient has withdrawn.** Upstream lets the arbiter pay such a refund from its own balance and records a debt. The limit above rules that out, so new debts can no longer arise. Five upstream tests relied on it. `testRefundByArbiterWhenArbiterFundsAreUsed` is now `testRefundByArbiterAfterWithdrawalIsRefused`. `testWithdrawInsufficientFunds`, `testEarlyWithdrawByArbiterInsufficientFunds`, `testSettleDebt` and `testSettleDebtPartially` now set the debt directly.
 2. **The cap is stored twice.** The contract enforces `refundCap` but cannot open `capDigest`. Anyone checking offline must confirm that both state the same amount.
 3. **The cap limits arbiter briefs only.** A recipient can still refund everything that is left with `refundByRecipient`.
 4. **`payments(id)` returns different fields than upstream**, so integrations that decode it need updating. `getPayment(id)` returns the struct.
