@@ -27,12 +27,16 @@ contract MockERC20 is ERC20 {
 }
 
 contract RefundProtocolTest is Test {
+    using stdStorage for StdStorage;
+
     RefundProtocol public refundProtocol;
     MockERC20 public usdc;
     uint256 public expiry = block.timestamp + 9999999;
     uint256 public receiverPrivateKey = 0x5678;
     uint256 public userPrivateKey = 0x1234;
-    address public arbiter = address(0xABCD);
+    uint256 public arbiterPrivateKey = 0xABCD;
+    address public arbiter = vm.addr(arbiterPrivateKey);
+    uint256 internal briefCount;
     address public user = vm.addr(userPrivateKey);
     address public receiver = vm.addr(receiverPrivateKey);
     address public refundTo = address(0x9ABC);
@@ -55,10 +59,13 @@ contract RefundProtocolTest is Test {
         vm.startPrank(user);
         refundProtocol.pay(receiver, 100, refundTo);
 
-        (address to, uint256 amount,, address refundAddr,,) = refundProtocol.payments(0);
-        assertEq(to, receiver);
-        assertEq(amount, 100);
-        assertEq(refundAddr, refundTo);
+        RefundProtocol.Payment memory payment = refundProtocol.getPayment(0);
+        assertEq(payment.to, receiver);
+        assertEq(payment.amount, 100);
+        assertEq(payment.refundTo, refundTo);
+        assertEq(payment.payer, user);
+        assertEq(payment.arbiter, arbiter);
+        assertEq(payment.capDigest, bytes32(0));
         assertEq(refundProtocol.balances(receiver), 100);
     }
 
@@ -190,9 +197,8 @@ contract RefundProtocolTest is Test {
 
         vm.startPrank(arbiter);
         refundProtocol.earlyWithdrawByArbiter(paymentIDs, withdrawalAmounts, feeAmount, expiry, 0, receiver, v, r, s);
-        refundProtocol.depositArbiterFunds(100);
-        refundProtocol.refundByArbiter(0);
         vm.stopPrank();
+        _setDebt(receiver, 100);
 
         vm.assertEq(refundProtocol.debts(receiver), 100);
 
@@ -319,9 +325,8 @@ contract RefundProtocolTest is Test {
         refundProtocol.earlyWithdrawByArbiter(
             paymentIDs1, withdrawalAmounts1, feeAmount1, expiry, 0, receiver, v1, r1, s1
         );
-        refundProtocol.depositArbiterFunds(100);
-        refundProtocol.refundByArbiter(0);
         vm.stopPrank();
+        _setDebt(receiver, 100);
 
         vm.assertEq(refundProtocol.debts(receiver), 100);
 
@@ -542,8 +547,7 @@ contract RefundProtocolTest is Test {
         vm.prank(refundTo);
         refundProtocol.updateRefundTo(0, refundTo2);
 
-        (,,, address refundAddr,,) = refundProtocol.payments(0);
-        assertEq(refundAddr, refundTo2);
+        assertEq(refundProtocol.getPayment(0).refundTo, refundTo2);
     }
 
     function testUpdateRefundToZeroAddress() public {
@@ -589,15 +593,17 @@ contract RefundProtocolTest is Test {
         vm.prank(user);
         refundProtocol.pay(receiver, 100, refundTo);
 
-        vm.prank(arbiter);
-        refundProtocol.refundByArbiter(0);
+        (RefundProtocol.ArbiterBrief memory brief, bytes memory signature) = _signedBrief(0, 100, arbiterPrivateKey);
+        refundProtocol.refundByArbiter(brief, signature);
 
         assertEq(usdc.balanceOf(refundTo), 100);
         assertEq(usdc.balanceOf(address(refundProtocol)), 0);
         assertEq(refundProtocol.balances(receiver), 0);
     }
 
-    function testRefundByArbiterWhenArbiterFundsAreUsed() public {
+    /// Changed behaviour: upstream paid this refund from the arbiter's balance and recorded a debt.
+    /// A brief is limited to what is left of the payment, so nothing can be refunded once it is withdrawn.
+    function testRefundByArbiterAfterWithdrawalIsRefused() public {
         vm.prank(user);
         refundProtocol.pay(receiver, 100, refundTo);
 
@@ -607,25 +613,25 @@ contract RefundProtocolTest is Test {
         vm.prank(receiver);
         refundProtocol.withdraw(paymentIDs);
 
-        vm.startPrank(arbiter);
+        vm.prank(arbiter);
         refundProtocol.depositArbiterFunds(100);
 
-        refundProtocol.refundByArbiter(0);
+        (RefundProtocol.ArbiterBrief memory brief, bytes memory signature) = _signedBrief(0, 100, arbiterPrivateKey);
+        vm.expectRevert(abi.encodeWithSelector(RefundProtocol.AmountAboveRemainder.selector, 100, 0));
+        refundProtocol.refundByArbiter(brief, signature);
 
-        assertEq(usdc.balanceOf(refundTo), 100);
-        assertEq(usdc.balanceOf(address(refundProtocol)), 0);
-        assertEq(refundProtocol.balances(receiver), 0);
-        assertEq(refundProtocol.balances(arbiter), 0);
-        assertEq(refundProtocol.debts(receiver), 100);
+        assertEq(refundProtocol.balances(arbiter), 100);
+        assertEq(refundProtocol.debts(receiver), 0);
     }
 
     function testRefundByArbiterUnauthorized() public {
         vm.prank(user);
         refundProtocol.pay(receiver, 100, refundTo);
 
+        (RefundProtocol.ArbiterBrief memory brief, bytes memory signature) = _signedBrief(0, 100, userPrivateKey);
         vm.prank(user);
-        vm.expectRevert(RefundProtocol.CallerNotAllowed.selector);
-        refundProtocol.refundByArbiter(0);
+        vm.expectRevert(RefundProtocol.InvalidSignature.selector);
+        refundProtocol.refundByArbiter(brief, signature);
     }
 
     function testSettleDebt() public {
@@ -638,11 +644,7 @@ contract RefundProtocolTest is Test {
         vm.prank(receiver);
         refundProtocol.withdraw(paymentIDs);
 
-        vm.startPrank(arbiter);
-        refundProtocol.depositArbiterFunds(100);
-
-        refundProtocol.refundByArbiter(0);
-        vm.stopPrank();
+        _setDebt(receiver, 100);
 
         vm.prank(user);
         refundProtocol.pay(receiver, 100, refundTo);
@@ -665,11 +667,7 @@ contract RefundProtocolTest is Test {
         vm.prank(receiver);
         refundProtocol.withdraw(paymentIDs);
 
-        vm.startPrank(arbiter);
-        refundProtocol.depositArbiterFunds(100);
-
-        refundProtocol.refundByArbiter(0);
-        vm.stopPrank();
+        _setDebt(receiver, 100);
 
         vm.prank(user);
         refundProtocol.pay(receiver, 50, refundTo);
@@ -682,6 +680,28 @@ contract RefundProtocolTest is Test {
         assertEq(refundProtocol.debts(receiver), 50);
     }
 
+    function _setDebt(address recipient, uint256 amount) internal {
+        stdstore.target(address(refundProtocol)).sig("debts(address)").with_key(recipient).checked_write(amount);
+    }
+
+    function _signedBrief(uint256 paymentID, uint256 amount, uint256 key)
+        internal
+        returns (RefundProtocol.ArbiterBrief memory brief, bytes memory signature)
+    {
+        brief = RefundProtocol.ArbiterBrief({
+            paymentID: bytes32(paymentID),
+            authorizedAmount: amount,
+            rulingDigest: keccak256("ruling"),
+            evidenceDigest: keccak256("evidence"),
+            capDigest: refundProtocol.getPayment(paymentID).capDigest,
+            issuedAt: uint64(block.timestamp),
+            expiry: uint64(block.timestamp + 1 days),
+            salt: bytes32(briefCount++)
+        });
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, refundProtocol.hashArbiterBrief(brief));
+        signature = abi.encodePacked(r, s, v);
+    }
+
     function _generateEarlyWithdrawalSignature(
         uint256[] memory paymentIDs,
         uint256[] memory withdrawalAmounts,
@@ -690,8 +710,9 @@ contract RefundProtocolTest is Test {
         uint256 salt,
         uint256 signerPrivateKey
     ) public view returns (uint8 v, bytes32 r, bytes32 s) {
-        bytes32 withdrawalInfoHash =
-            refundProtocol.hashEarlyWithdrawalInfo(paymentIDs, withdrawalAmounts, feeAmount, _expiry, salt);
+        bytes32 withdrawalInfoHash = refundProtocol.hashEarlyWithdrawalInfo(
+            paymentIDs, withdrawalAmounts, feeAmount, _expiry, salt
+        );
         (v, r, s) = vm.sign(signerPrivateKey, withdrawalInfoHash);
     }
 }
