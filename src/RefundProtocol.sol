@@ -10,11 +10,14 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * Modified by TruceHQ, December 2026: refunds by the arbiter need a signed ArbiterBrief. Unaudited.
  */
 
 pragma solidity ^0.8.24;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import "@openzeppelin/contracts/utils/cryptography/EIP712.sol";
 
 contract RefundProtocol is EIP712 {
@@ -24,12 +27,32 @@ contract RefundProtocol is EIP712 {
         uint256 releaseTimestamp;
         address refundTo;
         uint256 withdrawnAmount;
-        bool refunded;
+        uint256 refundedAmount;
+        address payer;
+        address arbiter; // arbiter of record when the payment was made
+        bytes32 capDigest; // digest of the payer's refund cap, zero if there is none
+        uint256 refundCap; // most that arbiter briefs may refund in total, used only if capDigest is set
+    }
+
+    /// paymnts-arbiter-brief/1. Signed by the payment's arbiter of record.
+    struct ArbiterBrief {
+        bytes32 paymentID; // plain payment ID: the EIP-712 domain binds chain and protocol
+        uint256 authorizedAmount; // amount to refund
+        bytes32 rulingDigest; // keccak256 of the ruling's canonical JSON (RFC 8785, UTF-8, no trailing newline)
+        bytes32 evidenceDigest; // same encoding, over the evidence manifest
+        bytes32 capDigest; // must equal the payment's capDigest
+        uint64 issuedAt;
+        uint64 expiry;
+        bytes32 salt; // single use per arbiter
     }
 
     uint256 public constant MAX_LOCKUP_SECONDS = 60 * 60 * 24 * 180; // 180 days
     bytes32 public constant EARLY_WITHDRAWAL_TYPEHASH = keccak256(
         "EarlyWithdrawalByArbiter(uint256[] paymentIDs,uint256[] withdrawalAmounts,uint256 feeAmount,uint256 expiry,uint256 salt)"
+    );
+
+    bytes32 public constant ARBITER_BRIEF_TYPEHASH = keccak256(
+        "ArbiterBrief(bytes32 paymentID,uint256 authorizedAmount,bytes32 rulingDigest,bytes32 evidenceDigest,bytes32 capDigest,uint64 issuedAt,uint64 expiry,bytes32 salt)"
     );
 
     IERC20 public fiatToken;
@@ -40,6 +63,7 @@ contract RefundProtocol is EIP712 {
     mapping(address => uint256) public balances;
     mapping(address => uint256) public debts;
     mapping(bytes32 => bool) public withdrawalHashes;
+    mapping(address => mapping(bytes32 => bool)) public usedBriefSalts;
 
     event PaymentCreated(
         uint256 indexed paymentID,
@@ -49,6 +73,13 @@ contract RefundProtocol is EIP712 {
         address indexed refundTo
     );
     event Refund(uint256 indexed paymentID, address indexed refundTo, uint256 amount);
+    event ArbiterBriefExecuted(
+        uint256 indexed paymentID,
+        bytes32 indexed rulingDigest,
+        bytes32 indexed evidenceDigest,
+        uint256 authorizedAmount,
+        bytes32 briefHash
+    );
     event RefundToUpdated(uint256 indexed paymentID, address indexed oldRefundTo, address indexed newRefundTo);
     event Withdrawal(address indexed to, uint256 amount);
     event WithdrawalFeePaid(address indexed recipient, uint256 amount);
@@ -66,6 +97,15 @@ contract RefundProtocol is EIP712 {
     error PaymentRefunded(uint256 paymentID);
     error LockupSecondsExceedsMax();
     error MismatchedEarlyWithdrawalArrays();
+    error CapDigestRequired();
+    error UnknownPayment(uint256 paymentID);
+    error BriefNotYetValid();
+    error BriefExpired();
+    error BriefSaltAlreadyUsed();
+    error CapDigestMismatch();
+    error AmountAboveCap(uint256 authorizedAmount, uint256 capRemaining);
+    error AmountAboveRemainder(uint256 authorizedAmount, uint256 remainder);
+    error NothingToRefund();
 
     constructor(address _arbiter, address _usdc, string memory eip712Name, string memory eip712version)
         EIP712(eip712Name, eip712version)
@@ -97,6 +137,24 @@ contract RefundProtocol is EIP712 {
      * @param refundTo - address to refund to if triggered
      */
     function pay(address to, uint256 amount, address refundTo) external {
+        _pay(to, amount, refundTo, 0, bytes32(0));
+    }
+
+    /**
+     * As pay, with a limit set by the payer on what arbiter briefs may refund in total.
+     * The contract enforces refundCap. It cannot open capDigest, so anyone checking the
+     * payment offline must confirm that the cap object behind the digest states the same amount.
+     * @param refundCap - most that arbiter briefs may refund in total
+     * @param capDigest - digest of the payer's cap object
+     */
+    function payWithCap(address to, uint256 amount, address refundTo, uint256 refundCap, bytes32 capDigest) external {
+        if (capDigest == bytes32(0)) {
+            revert CapDigestRequired();
+        }
+        _pay(to, amount, refundTo, refundCap, capDigest);
+    }
+
+    function _pay(address to, uint256 amount, address refundTo, uint256 refundCap, bytes32 capDigest) internal {
         if (refundTo == address(0)) {
             revert RefundToIsZeroAddress();
         }
@@ -104,7 +162,18 @@ contract RefundProtocol is EIP712 {
         uint256 recipientlockupSeconds = lockupSeconds[to];
 
         fiatToken.transferFrom(msg.sender, address(this), amount);
-        payments[nonce] = Payment(to, amount, block.timestamp + recipientlockupSeconds, refundTo, 0, false);
+        payments[nonce] = Payment({
+            to: to,
+            amount: amount,
+            releaseTimestamp: block.timestamp + recipientlockupSeconds,
+            refundTo: refundTo,
+            withdrawnAmount: 0,
+            refundedAmount: 0,
+            payer: msg.sender,
+            arbiter: arbiter,
+            capDigest: capDigest,
+            refundCap: refundCap
+        });
         balances[to] += amount;
 
         emit PaymentCreated(nonce, to, amount, block.timestamp + recipientlockupSeconds, refundTo);
@@ -114,6 +183,7 @@ contract RefundProtocol is EIP712 {
     /**
      * A function that returns a payment to the refundTo address to cover a refund or a chargeback.
      * This function is callable only by the recipient of the payment, and can only be payed by the recipient.
+     * It refunds what is left of the payment: the part not yet withdrawn or refunded.
      * @param paymentID payment to refund
      */
     function refundByRecipient(uint256 paymentID) external {
@@ -122,44 +192,93 @@ contract RefundProtocol is EIP712 {
             revert CallerNotAllowed();
         }
 
+        uint256 amount = _remainder(payment);
+        if (payment.refundedAmount > 0 && amount == 0) {
+            revert PaymentRefunded(paymentID);
+        }
+        if (amount == 0) {
+            revert NothingToRefund();
+        }
+
         uint256 recipientBalance = balances[payment.to];
 
-        if (payment.amount > recipientBalance) {
+        if (amount > recipientBalance) {
             revert InsufficientFunds();
         }
 
-        balances[payment.to] = recipientBalance - payment.amount;
+        balances[payment.to] = recipientBalance - amount;
 
-        _executeRefund(paymentID, payment);
+        _executeRefund(paymentID, payment, amount);
     }
 
     /**
-     * A function that returns a payment to the refundTo address to cover a refund or a chargeback.
+     * Refunds part or all of a payment on a brief signed by the payment's arbiter of record.
+     * The signature is the authorisation, so anyone may submit the brief.
+     * It fails unless the brief names an existing payment, is in date, has an unused salt, carries the
+     * payment's capDigest, and its amount fits both the payer's cap and what is left of the payment.
      * It will first attempt to draw funds from the recipient's balance, and if that is insufficient,
      * it will draw from the arbiter's balance.
-     * This function is callable only by the arbiter.
-     * @param paymentID payment to refund
+     * @param brief the arbiter's brief
+     * @param signature the arbiter's EIP-712 signature (65 bytes, low s)
      */
-    function refundByArbiter(uint256 paymentID) external onlyArbiter {
+    function refundByArbiter(ArbiterBrief calldata brief, bytes calldata signature) external {
+        uint256 paymentID = uint256(brief.paymentID);
         Payment memory payment = payments[paymentID];
 
+        if (payment.arbiter == address(0)) {
+            revert UnknownPayment(paymentID);
+        }
+
+        bytes32 briefHash = _hashArbiterBrief(brief);
+        (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(briefHash, signature);
+        if (err != ECDSA.RecoverError.NoError || signer != payment.arbiter) {
+            revert InvalidSignature();
+        }
+        if (block.timestamp < brief.issuedAt) {
+            revert BriefNotYetValid();
+        }
+        if (block.timestamp > brief.expiry) {
+            revert BriefExpired();
+        }
+        if (usedBriefSalts[signer][brief.salt]) {
+            revert BriefSaltAlreadyUsed();
+        }
+        if (brief.capDigest != payment.capDigest) {
+            revert CapDigestMismatch();
+        }
+
+        uint256 amount = brief.authorizedAmount;
+        if (amount == 0) {
+            revert NothingToRefund();
+        }
+        uint256 remainder = _remainder(payment);
+        if (amount > remainder) {
+            revert AmountAboveRemainder(amount, remainder);
+        }
+        if (payment.capDigest != bytes32(0)) {
+            uint256 capRemaining =
+                payment.refundCap > payment.refundedAmount ? payment.refundCap - payment.refundedAmount : 0;
+            if (amount > capRemaining) {
+                revert AmountAboveCap(amount, capRemaining);
+            }
+        }
+
+        usedBriefSalts[signer][brief.salt] = true;
+
         uint256 recipientBalance = balances[payment.to];
-
-        if (payment.amount <= recipientBalance) {
-            balances[payment.to] = recipientBalance - payment.amount;
-            return _executeRefund(paymentID, payment);
+        if (amount <= recipientBalance) {
+            balances[payment.to] = recipientBalance - amount;
+        } else {
+            uint256 arbiterBalance = balances[signer];
+            if (amount > arbiterBalance) {
+                revert InsufficientFunds();
+            }
+            balances[signer] = arbiterBalance - amount;
+            debts[payment.to] += amount;
         }
 
-        uint256 arbiterBalance = balances[arbiter];
-
-        if (payment.amount > arbiterBalance) {
-            revert InsufficientFunds();
-        }
-
-        balances[arbiter] = arbiterBalance - payment.amount;
-        debts[payment.to] += payment.amount;
-
-        _executeRefund(paymentID, payment);
+        emit ArbiterBriefExecuted(paymentID, brief.rulingDigest, brief.evidenceDigest, amount, briefHash);
+        _executeRefund(paymentID, payment, amount);
     }
 
     /**
@@ -229,11 +348,11 @@ contract RefundProtocol is EIP712 {
             if (block.timestamp < payment.releaseTimestamp) {
                 revert PaymentIsStillLocked(paymentIDs[i]);
             }
-            if (payment.refunded) {
+            if (_fullyRefunded(payment)) {
                 revert PaymentRefunded(paymentIDs[i]);
             }
-            totalAmount += payment.amount - payment.withdrawnAmount;
-            payments[paymentIDs[i]].withdrawnAmount = payment.amount;
+            totalAmount += _remainder(payment);
+            payments[paymentIDs[i]].withdrawnAmount = payment.amount - payment.refundedAmount;
         }
         uint256 recipientBalance = balances[msg.sender];
         if (totalAmount > recipientBalance) {
@@ -295,14 +414,14 @@ contract RefundProtocol is EIP712 {
 
             Payment memory payment = payments[paymentID];
 
-            if (withdrawalAmount > payment.amount) {
-                revert InvalidWithdrawalAmount(paymentID, withdrawalAmount);
-            }
             if (payment.to != recipient) {
                 revert PaymentDoesNotBelongToRecipient();
             }
-            if (payment.refunded) {
+            if (_fullyRefunded(payment)) {
                 revert PaymentRefunded(paymentID);
+            }
+            if (withdrawalAmount > _remainder(payment)) {
+                revert InvalidWithdrawalAmount(paymentID, withdrawalAmount);
             }
             totalAmount += withdrawalAmount;
             payments[paymentID].withdrawnAmount += withdrawalAmount;
@@ -360,19 +479,44 @@ contract RefundProtocol is EIP712 {
     }
 
     /**
+     * Returns a payment as a struct.
+     */
+    function getPayment(uint256 paymentID) external view returns (Payment memory) {
+        return payments[paymentID];
+    }
+
+    /**
+     * External function to hash an arbiter brief, for signing and for offline checks.
+     */
+    function hashArbiterBrief(ArbiterBrief calldata brief) external view returns (bytes32) {
+        return _hashArbiterBrief(brief);
+    }
+
+    function _hashArbiterBrief(ArbiterBrief calldata brief) internal view returns (bytes32) {
+        return _hashTypedDataV4(keccak256(abi.encode(ARBITER_BRIEF_TYPEHASH, brief)));
+    }
+
+    /// The part of a payment not yet withdrawn or refunded.
+    function _remainder(Payment memory payment) internal pure returns (uint256) {
+        return payment.amount - payment.withdrawnAmount - payment.refundedAmount;
+    }
+
+    function _fullyRefunded(Payment memory payment) internal pure returns (bool) {
+        return payment.refundedAmount > 0 && payment.refundedAmount == payment.amount;
+    }
+
+    /**
      * Internal function to execute a refund
      * @param paymentID the payment ID to refund
      * @param payment the payment struct
+     * @param amount the amount to refund, already checked against what is left
      */
-    function _executeRefund(uint256 paymentID, Payment memory payment) internal {
-        if (payment.refunded) {
-            revert PaymentRefunded(paymentID);
-        }
-        fiatToken.transfer(payment.refundTo, payment.amount);
+    function _executeRefund(uint256 paymentID, Payment memory payment, uint256 amount) internal {
+        payments[paymentID].refundedAmount = payment.refundedAmount + amount;
 
-        payments[paymentID].refunded = true;
+        fiatToken.transfer(payment.refundTo, amount);
 
-        emit Refund(paymentID, payment.refundTo, payment.amount);
+        emit Refund(paymentID, payment.refundTo, amount);
     }
 
     /**
@@ -405,8 +549,9 @@ contract RefundProtocol is EIP712 {
         uint256 expiry,
         uint256 salt
     ) internal view returns (bytes32) {
-        bytes32 structHash =
-            keccak256(abi.encode(EARLY_WITHDRAWAL_TYPEHASH, paymentIDs, withdrawalAmounts, feeAmount, expiry, salt));
+        bytes32 structHash = keccak256(
+            abi.encode(EARLY_WITHDRAWAL_TYPEHASH, paymentIDs, withdrawalAmounts, feeAmount, expiry, salt)
+        );
         return _hashTypedDataV4(structHash);
     }
 }
