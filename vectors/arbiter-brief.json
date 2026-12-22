@@ -1,0 +1,708 @@
+{
+  "version": "paymnts-arbiter-brief/1",
+  "status": "test vectors, unaudited",
+  "digestRule": "keccak256(UTF-8 bytes of RFC 8785 JSON, no trailing newline)",
+  "typeString": "ArbiterBrief(bytes32 paymentID,uint256 authorizedAmount,bytes32 rulingDigest,bytes32 evidenceDigest,bytes32 capDigest,uint64 issuedAt,uint64 expiry,bytes32 salt)",
+  "typehash": "0xbf31e1b53dda233b6a4d26c8a363f59c765163360e298c1365563beff4a24fa0",
+  "domain": {
+    "name": "Refund Protocol",
+    "version": "1.0",
+    "chainId": 84532,
+    "verifyingContract": "0x00000000000000000000000000000000000A4B17"
+  },
+  "domainSeparator": "0xf64e93ce68151ea41a2479f77fc784f9936d6c4544e7b082b025585c19ed3cde",
+  "setup": {
+    "timestamp": "1800000000",
+    "payment": "Two payments of 100 are made, IDs 0 and 1, both by payer to recipient. Payment 0 carries the cap when the vector has one.",
+    "addresses": {
+      "arbiter": "0xe05fcC23807536bEe418f142D19fa0d21BB0cfF7",
+      "otherArbiter": "0x0376AAc07Ad725E01357B1725B5ceC61aE10473c",
+      "payer": "0xCf03Dd0a894Ef79CB5b601A43C4b25E3Ae4c67eD",
+      "recipient": "0xC87164EDA6e917bEc8901aE774339420aC4B7465",
+      "refundTo": "0x0000000000000000000000000000000000009ABC"
+    },
+    "testPrivateKeys": {
+      "arbiter": "0x00000000000000000000000000000000000000000000000000000000000a11ce",
+      "otherArbiter": "0x0000000000000000000000000000000000000000000000000000000000000b0b",
+      "payer": "0x0000000000000000000000000000000000000000000000000000000000001234",
+      "recipient": "0x0000000000000000000000000000000000000000000000000000000000005678"
+    }
+  },
+  "evidence": {
+    "json": "{\"artifacts\": [{\"digest\": \"0x888f6a6ba0231f11d7aba341cedc2630126c0481efa196a818fff79e4f119dc6\", \"name\": \"photo.jpg\"}, {\"digest\": \"0xee33b6c004f01e56df318d8b7929247b645ff32e9e76171fd45a1c7d0f13dd07\", \"name\": \"receipt.json\"}]}",
+    "canonicalHex": "0x7b22617274696661637473223a5b7b22646967657374223a22307838383866366136626130323331663131643761626133343163656463323633303132366330343831656661313936613831386666663739653466313139646336222c226e616d65223a2270686f746f2e6a7067227d2c7b22646967657374223a22307865653333623663303034663031653536646633313864386237393239323437623634356666333265396537363137316664343561316337643066313364643037222c226e616d65223a22726563656970742e6a736f6e227d5d7d",
+    "digest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f"
+  },
+  "vectorCount": 12,
+  "vectors": [
+    {
+      "id": "01a",
+      "title": "wrong payment: brief names a payment that does not exist",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"7\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2237222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0xf4a621d5c9c8e4071de0f59d0eec21e26d28fb63b6ac1dcfd37d86a5001cf5c5"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000007",
+            "authorizedAmount": "40",
+            "rulingDigest": "0xf4a621d5c9c8e4071de0f59d0eec21e26d28fb63b6ac1dcfd37d86a5001cf5c5",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "briefHash": "0x1267fd4a0cc1ccd292ce61649339eb56b96dda20f2413cb19ec156fce7df888c",
+          "signature": "0x1d16cf9cc0d82c360606c48c9a9754ecabe73e76e98e9e4db9dcb3ad8e83c68629d1c38730cf21dfee2134a7d634eb3a6ab8fcc5e2da6ac5738937bc44d28c491b",
+          "expect": "UnknownPayment",
+          "revertData": "0x71c59dba0000000000000000000000000000000000000000000000000000000000000007"
+        }
+      ],
+      "final": {
+        "refundTo": "0",
+        "recipient": "0",
+        "contract": "200"
+      }
+    },
+    {
+      "id": "01b",
+      "title": "wrong payment: brief signed for payment 0, submitted for payment 1",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"1\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2231222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x7bac6380c38fd819e0be4e48d5c7f2e39b9bb0e819aac64935fb3ceae3e32dcc"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x7bac6380c38fd819e0be4e48d5c7f2e39b9bb0e819aac64935fb3ceae3e32dcc",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000001"
+          },
+          "briefHash": "0x101f13817fdb3db92883a4f8bd1852a7048d55614b98c41351925f32231f6e21",
+          "signature": "0x819a70ecdc751e3f75ef4c58679e844a69de207b22c4666d00d56570145857a367259b51dd5cb9b352d65f811945ef10ce457399796bcba71acdf3a0e592256b1b",
+          "expect": "InvalidSignature",
+          "revertData": "0x8baa579f"
+        }
+      ],
+      "final": {
+        "refundTo": "0",
+        "recipient": "0",
+        "contract": "200"
+      }
+    },
+    {
+      "id": "02",
+      "title": "expired brief",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799992800",
+            "expiry": "1799999999",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000002"
+          },
+          "briefHash": "0xbea5c13dac4fba2ff38ff8cd65eae230d9ba1f0547f63509d429bf777766744c",
+          "signature": "0x43d1423f9d8cef3022afe9022d996081ad53ba511662f9347237ade3802a22802449a40c9f81a971d99d64a5b43b5cc431b42cc179beac8259945b50a0e0aa721c",
+          "expect": "BriefExpired",
+          "revertData": "0x700af849"
+        }
+      ],
+      "final": {
+        "refundTo": "0",
+        "recipient": "0",
+        "contract": "200"
+      }
+    },
+    {
+      "id": "03",
+      "title": "replayed salt: same brief twice",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000003"
+          },
+          "briefHash": "0xd53fbb2a7978b5cef4cd481235c0dbd3692607879d37f9c84d6cefb87b7ec4ed",
+          "signature": "0xdbb6239b77739d651c57bc3af70069891ff33cf5e0e35de46daca2ad530c43d17131fc97de5e3a0bd20b760fc2880b53f4d48b33cfaca6c7c05a4c882d7c11bc1b",
+          "expect": "ok",
+          "revertData": "0x"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000003"
+          },
+          "briefHash": "0xd53fbb2a7978b5cef4cd481235c0dbd3692607879d37f9c84d6cefb87b7ec4ed",
+          "signature": "0xdbb6239b77739d651c57bc3af70069891ff33cf5e0e35de46daca2ad530c43d17131fc97de5e3a0bd20b760fc2880b53f4d48b33cfaca6c7c05a4c882d7c11bc1b",
+          "expect": "BriefSaltAlreadyUsed",
+          "revertData": "0xa50fd3b0"
+        }
+      ],
+      "final": {
+        "refundTo": "40",
+        "recipient": "0",
+        "contract": "160"
+      }
+    },
+    {
+      "id": "04",
+      "title": "capDigest does not match the payment",
+      "earlyWithdrawn": "0",
+      "capped": true,
+      "refundCap": "60",
+      "cap": {
+        "json": "{\"asset\": \"USDC\", \"maxRefund\": \"60\", \"payer\": \"0xcf03dd0a894ef79cb5b601a43c4b25e3ae4c67ed\"}",
+        "canonicalHex": "0x7b226173736574223a2255534443222c226d6178526566756e64223a223630222c227061796572223a22307863663033646430613839346566373963623562363031613433633462323565336165346336376564227d",
+        "digest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0xae73fc87443bea66f16193206e102c104f33d8261c5ed2d5873d7994fc2bd56d",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000004"
+          },
+          "briefHash": "0x64d4dbb4be8574c1f8dd9de81964f080aacef75294eb6ae342da7d4992067bd2",
+          "signature": "0x201d2cb453b06799d59be3e40e067cd46a1f110e3834839738b2a175fc040d5c21ddde21bde0f47b2dade1664c16dbbf4f51d6b41453a0b74cb2bb56c7c516301c",
+          "expect": "CapDigestMismatch",
+          "revertData": "0x8a9daeee"
+        }
+      ],
+      "final": {
+        "refundTo": "0",
+        "recipient": "0",
+        "contract": "200"
+      }
+    },
+    {
+      "id": "05a",
+      "title": "amount above the payer's cap",
+      "earlyWithdrawn": "0",
+      "capped": true,
+      "refundCap": "60",
+      "cap": {
+        "json": "{\"asset\": \"USDC\", \"maxRefund\": \"60\", \"payer\": \"0xcf03dd0a894ef79cb5b601a43c4b25e3ae4c67ed\"}",
+        "canonicalHex": "0x7b226173736574223a2255534443222c226d6178526566756e64223a223630222c227061796572223a22307863663033646430613839346566373963623562363031613433633462323565336165346336376564227d",
+        "digest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"61\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223631227d",
+            "digest": "0x051d9ed69a4e2a74584cda1b71a8d1e543721557c11d6a2fb43b9c4bb6d9cb3b"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "61",
+            "rulingDigest": "0x051d9ed69a4e2a74584cda1b71a8d1e543721557c11d6a2fb43b9c4bb6d9cb3b",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000005"
+          },
+          "briefHash": "0x3a074abc863be2e9ceb021e2aeaaecc3ce540212bbebb95ca5262c86ac23f631",
+          "signature": "0x0eea19ed1ff6982faea986d8d1e380f1a5f48fb88bb52c37c54f53c1696056355445c315fcb381e9cdaf2968d1e47c43315d92766ddd5205d88bd4a7b60028fb1b",
+          "expect": "AmountAboveCap",
+          "revertData": "0xd58632c6000000000000000000000000000000000000000000000000000000000000003d000000000000000000000000000000000000000000000000000000000000003c"
+        }
+      ],
+      "final": {
+        "refundTo": "0",
+        "recipient": "0",
+        "contract": "200"
+      }
+    },
+    {
+      "id": "05b",
+      "title": "two briefs that together exceed the cap",
+      "earlyWithdrawn": "0",
+      "capped": true,
+      "refundCap": "60",
+      "cap": {
+        "json": "{\"asset\": \"USDC\", \"maxRefund\": \"60\", \"payer\": \"0xcf03dd0a894ef79cb5b601a43c4b25e3ae4c67ed\"}",
+        "canonicalHex": "0x7b226173736574223a2255534443222c226d6178526566756e64223a223630222c227061796572223a22307863663033646430613839346566373963623562363031613433633462323565336165346336376564227d",
+        "digest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000005"
+          },
+          "briefHash": "0xa2339f4e5e907e9e564c6bffc741d2bd579d18d2eae838310862b748f4b2bd7f",
+          "signature": "0x4886da8f993fbe0532ab541871da86fac1971258917185a1289b046723a799483ececa3cfa3812f7bfa85f75dbea9cf2bbbc60745890f3d4c7deec3017117f981c",
+          "expect": "ok",
+          "revertData": "0x"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"21\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223231227d",
+            "digest": "0xc0fb3229393bacf50cfa244db1802185cf565219e0b6fc2b0f91684361991b3e"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "21",
+            "rulingDigest": "0xc0fb3229393bacf50cfa244db1802185cf565219e0b6fc2b0f91684361991b3e",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000006"
+          },
+          "briefHash": "0x17e82d85d0e5f037b8078327063f46d1e6fdc88c005b733025f93de37a337e19",
+          "signature": "0x8d1f30765e4effb0314bc90a44c7696b0564ae2ce36ef55abe4c31a3c87c1335578518c9250adf5a152285f9eb9f4a0470d0afc074ae3998cac6a938cd50fc761c",
+          "expect": "AmountAboveCap",
+          "revertData": "0xd58632c600000000000000000000000000000000000000000000000000000000000000150000000000000000000000000000000000000000000000000000000000000014"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"20\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223230227d",
+            "digest": "0x655e7c4cb43dd65b7e411dba36de07be47ea02a7665c0ae54a085303b400e87b"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "20",
+            "rulingDigest": "0x655e7c4cb43dd65b7e411dba36de07be47ea02a7665c0ae54a085303b400e87b",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0767693e3ff81f669eed3ecc3662b81aa684667eea8abad184bcd60748072ba8",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000007"
+          },
+          "briefHash": "0x1cb2de5528dd26f4640b419cfe4a715c4a19d97bc572655c76f69e12b23baa98",
+          "signature": "0x6d1b8334a639507e2ad4afaaac72bb558fde47229b751c7a1c43eaddcbf453586ed0a352a3179b9eab968f847f994266ec1ba7b0ea3e560b49c5b6795770feca1b",
+          "expect": "ok",
+          "revertData": "0x"
+        }
+      ],
+      "final": {
+        "refundTo": "60",
+        "recipient": "0",
+        "contract": "140"
+      }
+    },
+    {
+      "id": "06",
+      "title": "amount above what is left after a partial withdrawal",
+      "earlyWithdrawn": "70",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"31\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223331227d",
+            "digest": "0xd0278d64902eaa8610f5dfd624f0b82d8732c4527a36b20b45498a42687ff342"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "31",
+            "rulingDigest": "0xd0278d64902eaa8610f5dfd624f0b82d8732c4527a36b20b45498a42687ff342",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000008"
+          },
+          "briefHash": "0xf9c6d98f71011b02ef326e4ff7122b6987eece75130e526b3f2902de9c86e9dc",
+          "signature": "0x88f287f3cc009dccb96d781e80a6750d3bce013e414518c350258574f1194721036413a77326ee1f2051d6cbf84fe0f69a0c5e52bacc59c147d23a82a62e38be1c",
+          "expect": "AmountAboveRemainder",
+          "revertData": "0xf1fea087000000000000000000000000000000000000000000000000000000000000001f000000000000000000000000000000000000000000000000000000000000001e"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"30\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223330227d",
+            "digest": "0x890cd075176722a1f828b7aff52addf7287057e78681afe73ebb3d6aa06d5257"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "30",
+            "rulingDigest": "0x890cd075176722a1f828b7aff52addf7287057e78681afe73ebb3d6aa06d5257",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x0000000000000000000000000000000000000000000000000000000000000009"
+          },
+          "briefHash": "0x3ce8c568a2378d740abdaf7ebd8df8bfdb4213654a2dbb77fec2906660112f51",
+          "signature": "0x249e87b52bfc43b20e93c4135f2df23f56c22803a4132692ab46e0aed4d9cee7565a93c2a04f2eabc7831d8f820b041c55e75fa149395e7bab64093f027f49391c",
+          "expect": "ok",
+          "revertData": "0x"
+        }
+      ],
+      "final": {
+        "refundTo": "30",
+        "recipient": "70",
+        "contract": "100"
+      }
+    },
+    {
+      "id": "07",
+      "title": "two briefs that together exceed what is left",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"60\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223630227d",
+            "digest": "0x0ee6db85f1bf5f8f925253dc9be3098e7fe0dc31c14866488e3c5bd848957f0f"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "60",
+            "rulingDigest": "0x0ee6db85f1bf5f8f925253dc9be3098e7fe0dc31c14866488e3c5bd848957f0f",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000a"
+          },
+          "briefHash": "0x9d3adad138f8364a2c8631fdb8de8fc2b3829f982dc06bbd39514fb02bb55f79",
+          "signature": "0xd1f4edbd88122a9f7b86bb8c1d83734c51a6a97cadb93c220eee363e299843fc3e23bc4216022464bbb166335eedf636bf73ac05387204c061613fa7c5ea49681c",
+          "expect": "ok",
+          "revertData": "0x"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"41\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223431227d",
+            "digest": "0xb225abb13db3f7cabbebb75cbaf9468bf24940c808795a29c68c51f1c9c922af"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "41",
+            "rulingDigest": "0xb225abb13db3f7cabbebb75cbaf9468bf24940c808795a29c68c51f1c9c922af",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000b"
+          },
+          "briefHash": "0xe3b9fbce9ee73d9c817c87daa0104ff3d8920cf5e5e7454f3753f8313a6834c9",
+          "signature": "0xcf2428578654e43ff94a08ac817d61512dd9ce28201b649cc5804ca2b34ee3996c1bf9bba2ff1aaac9b7e44035f6288a1ecbd8558884cae87da8cd7d9cd0c48a1b",
+          "expect": "AmountAboveRemainder",
+          "revertData": "0xf1fea08700000000000000000000000000000000000000000000000000000000000000290000000000000000000000000000000000000000000000000000000000000028"
+        }
+      ],
+      "final": {
+        "refundTo": "60",
+        "recipient": "0",
+        "contract": "140"
+      }
+    },
+    {
+      "id": "08",
+      "title": "partial refund, then the recipient withdraws the rest",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000c"
+          },
+          "briefHash": "0x3ff116f324775591cfee197258413229c08429855953df6da1138a59c1b7ddfd",
+          "signature": "0x3032d14b1a83cb89337061ef321c720b5477e69e3b38255ad7bb10b56fc23fd0315d674fa15134e56f1d9e000c2f4eaaf32fa10c0e0f684c1f02c650356956ba1b",
+          "expect": "ok",
+          "revertData": "0x"
+        },
+        {
+          "action": "recipientWithdraws",
+          "expect": "ok"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"1\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a2231227d",
+            "digest": "0x43f397ef25795892cdf096dd6c9b064de89d212051ab2054c5586250933a7b6f"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "1",
+            "rulingDigest": "0x43f397ef25795892cdf096dd6c9b064de89d212051ab2054c5586250933a7b6f",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000d"
+          },
+          "briefHash": "0x8197a82025da269c9446d907573e0a4c8dce3854efa300afd3a2f36de368018b",
+          "signature": "0xd12c8fe30810275f65e3be9c9e19da28ee7cd6cb19f3ba66a305f5fa31259e657f4a43bbc18701e3ece94f5e85f3a480bd911c7d09d036d57cc50f1632ffbb511c",
+          "expect": "AmountAboveRemainder",
+          "revertData": "0xf1fea08700000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "final": {
+        "refundTo": "40",
+        "recipient": "60",
+        "contract": "100"
+      }
+    },
+    {
+      "id": "09",
+      "title": "signer is not the payment's arbiter",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "otherArbiter",
+          "ruling": {
+            "json": "{\"decision\": \"partial_refund\", \"paymentID\": \"0\", \"refundAmount\": \"40\", \"reason\": \"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000e"
+          },
+          "briefHash": "0x775694fdbaace1dc0cb02fb4ecdb8f8b76cc8e74f1d1c6845ca546b381af464e",
+          "signature": "0x1515bc553ee8d115f07287821494e73c002b17c2a7e2ddf784df92effaf4c3bf7aa7363f9c69008baeb7314cc30427e9a7e370e895ee589ab5a77271bec557861b",
+          "expect": "InvalidSignature",
+          "revertData": "0x8baa579f"
+        }
+      ],
+      "final": {
+        "refundTo": "0",
+        "recipient": "0",
+        "contract": "200"
+      }
+    },
+    {
+      "id": "10",
+      "title": "same ruling with keys reordered, whitespace changed and an escaped dash: same rulingDigest",
+      "earlyWithdrawn": "0",
+      "capped": false,
+      "refundCap": "0",
+      "cap": {
+        "json": "",
+        "canonicalHex": "0x",
+        "digest": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "steps": [
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\"decision\":\"partial_refund\",\"paymentID\":\"0\",\"refundAmount\":\"40\",\"reason\":\"Goods arrived damaged – buyer keeps them\"}",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000f"
+          },
+          "briefHash": "0xa42bafaa0c9d41813b3622a243a26b69f86cc7ca7fabd8855081128a06a6ca46",
+          "signature": "0x57701c0105fdda09c9a02c92035cb3c54b0823542682187c57565d7d361728171b16e9df05a16760bc5be7d5d381389e743fd50cada641e8602c4ab34ed674f51c",
+          "expect": "ok",
+          "revertData": "0x"
+        },
+        {
+          "action": "refundByArbiter",
+          "signer": "arbiter",
+          "ruling": {
+            "json": "{\n  \"reason\": \"Goods arrived damaged \\u2013 buyer keeps them\",\n  \"refundAmount\": \"40\",\n  \"paymentID\": \"0\",\n  \"decision\": \"partial_refund\"\n}\n",
+            "canonicalHex": "0x7b226465636973696f6e223a227061727469616c5f726566756e64222c227061796d656e744944223a2230222c22726561736f6e223a22476f6f647320617272697665642064616d6167656420e28093206275796572206b65657073207468656d222c22726566756e64416d6f756e74223a223430227d",
+            "digest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58"
+          },
+          "brief": {
+            "paymentID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "authorizedAmount": "40",
+            "rulingDigest": "0x1e71fd762c2ff24cadc97f55c9dea71a6620d046abb4b3d555b250180d723d58",
+            "evidenceDigest": "0xda5118c0c13d8c2ceffa1166788d71fae9eb1d2c2669c457ce82ae5a94179d1f",
+            "capDigest": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "issuedAt": "1799999940",
+            "expiry": "1800003600",
+            "salt": "0x000000000000000000000000000000000000000000000000000000000000000f"
+          },
+          "briefHash": "0xa42bafaa0c9d41813b3622a243a26b69f86cc7ca7fabd8855081128a06a6ca46",
+          "signature": "0x57701c0105fdda09c9a02c92035cb3c54b0823542682187c57565d7d361728171b16e9df05a16760bc5be7d5d381389e743fd50cada641e8602c4ab34ed674f51c",
+          "expect": "BriefSaltAlreadyUsed",
+          "revertData": "0xa50fd3b0"
+        }
+      ],
+      "final": {
+        "refundTo": "40",
+        "recipient": "0",
+        "contract": "160"
+      }
+    }
+  ]
+}
