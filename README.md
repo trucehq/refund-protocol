@@ -14,7 +14,7 @@ We have discovered an issue resulting from the early witdrawal function that all
 | Field | What the contract checks |
 |---|---|
 | `paymentID` | The payment exists. A brief for one payment cannot move another |
-| `authorizedAmount` | Above zero, within the payer's cap, and within `amount - withdrawnAmount - refundedAmount` |
+| `authorizedAmount` | Above zero, within what is left of the payer's cap (`refundCap - refundedAmount` when the brief executes), and within `amount - withdrawnAmount - refundedAmount` |
 | `rulingDigest`, `evidenceDigest` | Signed and emitted, not opened |
 | `capDigest` | Equals the digest the payer set with `payWithCap`, or zero if there is no cap |
 | `issuedAt`, `expiry` | The brief is in date |
@@ -31,6 +31,18 @@ pip install rfc8785==0.1.4 eth-account==0.14.0
 python3 vectors/generate.py --check
 forge test
 ```
+
+### Check a refund offline
+
+`run/kit.py` checks a payment, its cap object, the payer's mandate and the refunds without calling the contract. `run/check_live_run.py` does the mandate part for the three payments of the [24 December 2026 test run](https://github.com/circlefin/refund-protocol/issues/23) on Base Sepolia, with the running total and revocation as read from the chain, and shows which cases are refused and which stay unverified.
+
+```shell
+pip install rfc8785==0.1.4 eth-account==0.14.0
+python3 run/check_live_run.py
+python3 run/check_published_mandate.py
+```
+
+A row without the data it needs says `unverified`, never `ok`.
 
 ### What to know before building on it
 
